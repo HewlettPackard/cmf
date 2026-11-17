@@ -118,6 +118,68 @@ class TestInitOsdfRemote(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("dvc") and shutil.which("git"), "needs the dvc and git CLIs")
+class TestPythonApiInitOsdfRemote(unittest.TestCase):
+    def setUp(self):
+        self.cwd = os.getcwd()
+        self.repo = tempfile.mkdtemp()
+        os.chdir(self.repo)
+        subprocess.run(["git", "init", "-q"], check=True)
+        subprocess.run(["git", "config", "user.name", "t"], check=True)
+        subprocess.run(["git", "config", "user.email", "t@example.org"], check=True)
+        os.makedirs(".fdp")
+        with open(".fdp/mytoken", "w") as f:
+            f.write("file-token\n")
+        # HOME is the repo, so "~/.fdp/mytoken" names the file above and ~/.fdp/osdf_token is absent
+        patcher = unittest.mock.patch.dict(os.environ, {"HOME": self.repo})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def tearDown(self):
+        os.chdir(self.cwd)
+        shutil.rmtree(self.repo)
+
+    def _cmf_init(self, **kwargs):
+        from cmflib import cmf
+        from cmflib.utils.cmf_config import CmfConfig
+        cmf.cmf_init(type="osdfremote", osdf_path="https://origin.example.org:8443/ns/cmf",
+                     git_remote_url="https://example.org/repo.git", **kwargs)
+        with open(".dvc/config") as f:
+            project = f.read()
+        return project, CmfConfig.read_config(".cmfconfig")
+
+    def test_access_token_file_with_tilde(self):
+        project, cmf_config = self._cmf_init(osdf_cache="https://osdf-director.osg-htc.org/",
+                                             access_token="~/.fdp/mytoken")
+        self.assertIn('remote "osdf"', project)
+        self.assertEqual(cmf_config["osdf-access_token"], os.path.join(self.repo, ".fdp/mytoken"))
+        self.assertEqual(cmf_config["osdf-cache"], "https://osdf-director.osg-htc.org/")
+        self.assertEqual(resolve_osdf_token(cmf_config, {})[0], "Bearer file-token")
+
+    def test_no_token_arguments_uses_discovery(self):
+        with unittest.mock.patch.dict(os.environ, {"BEARER_TOKEN": "from-env"}):
+            _, cmf_config = self._cmf_init()
+        self.assertEqual(cmf_config["osdf-access_token"], OSDF_TOKEN_DISCOVER)
+
+    def test_key_based_token(self):
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        with open("key.pem", "wb") as f:
+            f.write(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                      serialization.NoEncryption()))
+        _, cmf_config = self._cmf_init(key_id="k1", key_path=os.path.join(self.repo, "key.pem"),
+                                       key_issuer="https://issuer.example.org/ns")
+        self.assertEqual(cmf_config["osdf-access_token"], "")
+        self.assertEqual(cmf_config["osdf-key_id"], "k1")
+        self.assertTrue(resolve_osdf_token(cmf_config, {})[0].startswith("Bearer ey"))
+
+    def test_no_ssl_verify(self):
+        project, cmf_config = self._cmf_init(access_token="~/.fdp/mytoken", no_ssl_verify=True)
+        self.assertIn("ssl_verify = false", project)
+        self.assertEqual(cmf_config["osdf-ssl_verify"], "false")
+
+
+@unittest.skipUnless(shutil.which("dvc") and shutil.which("git"), "needs the dvc and git CLIs")
 class TestInitKeepsSecretsOutOfGit(unittest.TestCase):
     SECRET = "s3cr3t-value"
 

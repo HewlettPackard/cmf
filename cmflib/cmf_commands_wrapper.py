@@ -399,26 +399,29 @@ def _init_osdfremote(
     neo4j_user: str,
     neo4j_password: str,
     neo4j_uri: str,
+    access_token: str = "",
+    no_ssl_verify: bool = False,
 ) -> str:
     """Initialize osdfremote repository"""
     args = [
             "init",
-            "osdf",
+            "osdfremote",
             "--path",
             path,
             "--cache",
             cache,
-            "--key-id",
-            key_id,
-            "--key-path",
-            key_path,
-            "--key-issuer",
-            key_issuer,
             "--git-remote-url",
             git_remote_url,
             "--cmf-server-url",
             cmf_server_url,
     ]
+    # The CLI treats a token flag that is present at all as a chosen source, so pass only those set.
+    for flag, value in (("--access-token", access_token), ("--key-id", key_id),
+                        ("--key-path", key_path), ("--key-issuer", key_issuer)):
+        if value:
+            args.extend([flag, value])
+    if no_ssl_verify:
+        args.append("--no-ssl-verify")
     # only append neo4j args if they are provided
     if neo4j_user and neo4j_password and neo4j_uri:
         args.extend(
