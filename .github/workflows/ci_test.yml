@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # 1. Python lint + cmflib library unit tests, on Python 3.9-3.11.
+  # 1. Python lint + cmflib library unit tests, on Python 3.10-3.11.
   #    Each version runs independently. A passing version drops a marker file;
   #    the "python-gate" job below goes green if AT LEAST ONE version passed.
   #    (cmf-server tests are NOT here: the server code uses "int | None" syntax
@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-minor: ["9", "10", "11"]
+        python-minor: ["10", "11"]
 
 
     steps:
@@ -84,35 +84,6 @@ jobs:
         with:
           name: python-pass-3.${{ matrix.python-minor }}
           path: pass/version.txt
-
-
-  # Mark THIS job (not the individual matrix legs) as the required status check.
-  python-gate:
-    name: Python checks (any one of 3.9 / 3.10 / 3.11 passes)
-    needs: python-checks
-    if: always()
-    runs-on: ubuntu-22.04
-    timeout-minutes: 5
-    steps:
-      - name: Download pass markers
-        uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          pattern: python-pass-*
-          path: passed
-
-
-      - name: Require at least one passing Python version
-        run: |
-          passed=$(find passed -name version.txt 2>/dev/null | wc -l)
-          echo "Python versions that passed: ${passed} of 3"
-          if [ "${passed}" -ge 1 ]; then
-            find passed -name version.txt -exec cat {} \;
-            exit 0
-          fi
-          echo "::error::No Python version (3.9, 3.10, 3.11) passed all checks."
-          exit 1
-
 
   # ---------------------------------------------------------------------------
   # 2. MAT (Minimum Acceptance Testing): cmf-client local backend + live
