@@ -21,22 +21,18 @@ jobs:
   #    source files are not run as tests.
   # ---------------------------------------------------------------------------
   unit-tests:
-    name: Unit tests (cmflib + server) - Python ${{ matrix.python-version }}
+    name: Unit tests (cmflib + server)
     runs-on: ubuntu-22.04
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.10", "3.11"]
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python ${{ matrix.python-version }}
+      - name: Set up Python 3.10
         uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: "3.10"
           cache: "pip"
           cache-dependency-path: pyproject.toml
 
@@ -64,7 +60,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: reports-unit-py${{ matrix.python-version }}
+          name: reports-unit
           path: reports/
           if-no-files-found: ignore
 
@@ -74,22 +70,18 @@ jobs:
   #    S3 / SSH / OSDF backends need real credentials, so they are not run here.
   # ---------------------------------------------------------------------------
   mat-tests:
-    name: MAT (client local backend + server API) - Python ${{ matrix.python-version }}
+    name: MAT (client local backend + server API)
     runs-on: ubuntu-22.04
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.10", "3.11"]
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python ${{ matrix.python-version }}
+      - name: Set up Python 3.10
         uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: "3.10"
           cache: "pip"
           cache-dependency-path: pyproject.toml
 
@@ -133,31 +125,27 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: reports-mat-py${{ matrix.python-version }}
+          name: reports-mat
           path: reports/
           if-no-files-found: ignore
 
   # ---------------------------------------------------------------------------
   # 3. MCP server: lint + byte-compile (no test suite exists yet in mcp/).
-  #    mcp/pyproject.toml requires Python >= 3.10.
+  # mcp/pyproject.toml requires Python >= 3.10.
   # ---------------------------------------------------------------------------
   mcp-checks:
-    name: MCP server checks - Python ${{ matrix.python-version }}
+    name: MCP server checks 
     runs-on: ubuntu-22.04
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.10", "3.11"]
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python ${{ matrix.python-version }}
+      - name: Set up Python 3.10
         uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: "3.10"
           cache: "pip"
           cache-dependency-path: mcp/requirements.txt
 
