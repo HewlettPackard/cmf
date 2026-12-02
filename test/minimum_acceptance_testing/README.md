@@ -134,32 +134,8 @@ python -m pytest test/minimum_acceptance_testing/client/ -v
 
 ---
 
-## GitHub Actions CI
-
-The `CMF Python CI` workflow runs on pushes to `master`, pull requests targeting
-`master`, and manual dispatch. It runs Python lint and library unit tests on
-Python 3.9, 3.10, and 3.11; local-backend and server API acceptance tests; MCP
-lint and byte-compilation checks; and UI tests and a production build. The
-server API tests run with Python 3.10 because the server uses Python 3.10
-syntax. The remote-backend acceptance tests still require separate credentials.
-
-```bash
-python -m pip install -e ".[test]" flake8 pytest-mock
-python -m flake8 cmflib server test --count --select=E9,F63,F7,F82 --show-source --statistics
-python -m pytest -q cmflib/tests/
-python -m pytest -v test/minimum_acceptance_testing/client/test_local.py test/minimum_acceptance_testing/server/
-python -m pip install -r mcp/requirements.txt
-python -m flake8 mcp --count --select=E9,F63,F7,F82 --show-source --statistics
-python -m compileall -q mcp
-npm ci --prefix ui
-npm test --prefix ui -- --watchAll=false --passWithNoTests
-npm run build --prefix ui
-```
-
-Run remote backend acceptance tests separately after configuring
-`test/minimum_acceptance_testing/config.json` and the required credentials.
-
----
+For GitHub Actions workflow triggers, checks, and local verification commands,
+see the [CI workflow guide](../../.github/workflows/README.md).
 
 ## Test Order (all backends follow the same sequence)
 
