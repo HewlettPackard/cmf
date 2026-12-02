@@ -639,6 +639,95 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#deploy-cmf-server-on-kubernetes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CMF Server Deployment on Kubernetes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CMF Server Deployment on Kubernetes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#prerequisites_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prerequisites
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#installation-steps_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Installation Steps
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Installation Steps">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#verifying-the-deployment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying the Deployment
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#connecting-the-cmf-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connecting the CMF Client
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#customizing-the-deployment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Customizing the Deployment
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#uninstallation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Uninstallation
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#troubleshooting" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1879,6 +1968,95 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#deploy-cmf-server-on-kubernetes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CMF Server Deployment on Kubernetes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CMF Server Deployment on Kubernetes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#prerequisites_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prerequisites
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#installation-steps_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Installation Steps
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Installation Steps">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#verifying-the-deployment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying the Deployment
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#connecting-the-cmf-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connecting the CMF Client
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#customizing-the-deployment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Customizing the Deployment
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#uninstallation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Uninstallation
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#troubleshooting" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2040,14 +2218,31 @@ conda<span class="w"> </span>activate<span class="w"> </span>cmf
 <div class="highlight"><pre><span></span><code>CMF_DATA_DIR=./data                    
 NGINX_HTTP_PORT=80                  
 NGINX_HTTPS_PORT=443
-REACT_APP_CMF_API_URL=http://your-server-ip:80
 </code></pre></div>
 <blockquote>
 <p>📝 <strong>Note:</strong> 
 - <code>CMF_DATA_DIR</code> controls where all data (PostgreSQL, TensorBoard logs, etc.) is stored. Use an absolute path for better control.
-- <code>REACT_APP_CMF_API_URL</code> should point to your server's accessible address.</p>
+- <code>REACT_APP_CMF_API_URL</code> is <strong>optional</strong>. When unset, the browser uses its own origin (<code>window.location.origin</code>) to call the API, so HTTP and HTTPS both work automatically with no mixed-content blocking. Set it only if the API is on a different host than the UI.</p>
 </blockquote>
-<p><strong>Step 4: Start the Containers</strong></p>
+<p><strong>Step 4: Generate the TLS Certificate (recommended)</strong></p>
+<p>The nginx service listens on both <code>NGINX_HTTP_PORT</code> (HTTP) and
+<code>NGINX_HTTPS_PORT</code> (HTTPS). The <code>nginx</code> container ships with an entrypoint
+script that <strong>auto-generates a throwaway self-signed certificate on startup if
+none is found</strong>, so HTTPS works out of the box (the cert is regenerated on each
+start). For a <strong>stable</strong> certificate that persists across restarts, generate
+one with the included helper:</p>
+<div class="highlight"><pre><span></span><code>scripts/generate-self-signed-cert.sh
+</code></pre></div>
+<p>This writes <code>cmf.crt</code> and <code>cmf.key</code> into <code>$CMF_DATA_DIR/nginx-certs/</code>, which
+the <code>nginx</code> service mounts read-only at <code>/etc/nginx/certs/</code> and copies into
+place on startup.</p>
+<blockquote>
+<p>📝 <strong>Note:</strong> Browsers will warn about the self-signed certificate (whether
+auto-generated or stable). To use your own certificate, copy your <code>cmf.crt</code>
+and <code>cmf.key</code> into <code>$CMF_DATA_DIR/nginx-certs/</code> instead of running the
+script.</p>
+</blockquote>
+<p><strong>Step 5: Start the Containers</strong></p>
 <blockquote>
 <p>💡 <strong>Recommended Approach:</strong> Using <code>docker compose</code> starts the <code>CMF Server</code>, PostgreSQL database, and <code>CMF UI</code> together.</p>
 <p><strong>Note:</strong> It's essential to start the PostgreSQL database before the <code>CMF Server</code>.</p>
@@ -2063,17 +2258,18 @@ REACT_APP_CMF_API_URL=http://your-server-ip:80
 <li><strong>CMF Server</strong>: API server for metadata management</li>
 <li><strong>UI</strong>: Web interface for visualization</li>
 <li><strong>TensorBoard</strong>: For viewing ML training metrics</li>
-<li><strong>Nginx</strong>: Reverse proxy serving all components</li>
+<li><strong>Nginx</strong>: Reverse proxy serving all components over HTTP and HTTPS</li>
 </ul>
 <h4 id="accessing-the-cmf-ui">Accessing the CMF UI<a class="headerlink" href="#accessing-the-cmf-ui" title="Permanent link">¤</a></h4>
-<p>Once the containers are successfully started, the CMF UI will be available at the URL specified in your <code>.env</code> file:</p>
-<div class="highlight"><pre><span></span><code>http://your-server-ip:80
-</code></pre></div>
-<p>Replace <code>your-server-ip</code> with the actual IP address or hostname configured in the <code>REACT_APP_CMF_API_URL</code> environment variable.</p>
+<p>Once the containers are successfully started, open the CMF UI in a browser at either URL — both work automatically:</p>
+<ul>
+<li><strong>HTTP</strong>: <code>http://your-server-ip:&lt;NGINX_HTTP_PORT&gt;</code> (default <code>80</code>, no cert warnings)</li>
+<li><strong>HTTPS</strong>: <code>https://your-server-ip:&lt;NGINX_HTTPS_PORT&gt;</code> (default <code>443</code>, self-signed cert; browser will warn)</li>
+</ul>
 <blockquote>
-<p>📝 <strong>Note:</strong> Ensure that port 80 (or your configured <code>NGINX_HTTP_PORT</code>) is accessible and not blocked by firewall rules.</p>
+<p>📝 <strong>Note:</strong> Ensure that the ports you configured (<code>NGINX_HTTP_PORT</code> and <code>NGINX_HTTPS_PORT</code>) are accessible and not blocked by firewall rules.</p>
 </blockquote>
-<p><strong>Step 5: Stop the Containers</strong></p>
+<p><strong>Step 6: Stop the Containers</strong></p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>docker-compose-server.yml<span class="w"> </span>stop
 </code></pre></div>
 <h4 id="important-notes">Important Notes<a class="headerlink" href="#important-notes" title="Permanent link">¤</a></h4>
@@ -2083,6 +2279,161 @@ Rebuild the images for <code>CMF Server</code> and <code>CMF UI</code> after a C
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>docker-compose-server.yml<span class="w"> </span>build<span class="w"> </span>--no-cache
 docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>docker-compose-server.yml<span class="w"> </span>up
 </code></pre></div>
+</blockquote>
+<hr />
+<h2 id="deploy-cmf-server-on-kubernetes">CMF Server Deployment on Kubernetes<a class="headerlink" href="#deploy-cmf-server-on-kubernetes" title="Permanent link">¤</a></h2>
+<p>For cluster-based deployments, the CMF Server stack can be deployed on Kubernetes using the Helm chart located at <code>charts/cmf</code> in the repository. The chart deploys the same components as the Docker Compose recipe above:</p>
+<ul>
+<li><strong>PostgreSQL</strong>: Database backend for metadata storage</li>
+<li><strong>CMF Server</strong>: API server for metadata management</li>
+<li><strong>UI</strong>: Web interface for visualization</li>
+<li><strong>TensorBoard</strong>: For viewing ML training metrics</li>
+<li><strong>MCP Server</strong>: MCP server for AI agent integration</li>
+<li><strong>Nginx</strong>: Reverse proxy serving all components</li>
+</ul>
+<h3 id="prerequisites_2">Prerequisites<a class="headerlink" href="#prerequisites_2" title="Permanent link">¤</a></h3>
+<ul>
+<li>A Kubernetes cluster (v1.24 or later), with <code>kubectl</code> configured to access it</li>
+<li><strong>Helm</strong>: Version 3.8 or later. See the <a href="https://helm.sh/docs/intro/install/">Helm installation guide</a>.</li>
+<li><strong>Dynamic storage provisioning</strong>: A default <code>StorageClass</code> capable of dynamic provisioning (standard on Minikube, cloud providers, and most clusters). The chart creates <code>PersistentVolumeClaims</code> for PostgreSQL data, server data, and TensorBoard logs.</li>
+</ul>
+<blockquote>
+<p>📝 <strong>Note:</strong> For Minikube, start the cluster with sufficient resources:</p>
+<div class="highlight"><pre><span></span><code>minikube<span class="w"> </span>start<span class="w"> </span>--driver<span class="o">=</span>docker<span class="w"> </span>--cpus<span class="o">=</span><span class="m">4</span><span class="w"> </span>--memory<span class="o">=</span><span class="m">8192</span>
+</code></pre></div>
+</blockquote>
+<h3 id="installation-steps_2">Installation Steps<a class="headerlink" href="#installation-steps_2" title="Permanent link">¤</a></h3>
+<p><strong>Step 1: Clone the GitHub Repository</strong></p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/HewlettPackard/cmf
+<span class="nb">cd</span><span class="w"> </span>cmf
+</code></pre></div>
+<p><strong>Step 2: Create a Namespace for CMF (Optional)</strong></p>
+<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>cmf
+</code></pre></div>
+<p><strong>Step 3: Install the CMF Server Stack with Helm</strong></p>
+<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>cmf<span class="w"> </span>charts/cmf<span class="w"> </span>--namespace<span class="w"> </span>cmf
+</code></pre></div>
+<blockquote>
+<p>📝 <strong>Note:</strong> If you skipped Step 2, add <code>--create-namespace</code> to have Helm create the namespace automatically:</p>
+<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>cmf<span class="w"> </span>charts/cmf<span class="w"> </span>--namespace<span class="w"> </span>cmf<span class="w"> </span>--create-namespace
+</code></pre></div>
+</blockquote>
+<p><strong>Step 4: Watch the Deployment</strong></p>
+<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>cmf<span class="w"> </span>get<span class="w"> </span>pods
+</code></pre></div>
+<p>All pods should reach the <code>Running</code> status with <code>1/1</code> ready. PostgreSQL starts first; the CMF Server waits for it to be ready before starting, and the UI and MCP servers wait for the CMF Server.</p>
+<p><strong>Step 5: Access the CMF UI</strong></p>
+<p>The Nginx reverse proxy is exposed as a <code>NodePort</code> service:</p>
+<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>cmf<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>nginx
+</code></pre></div>
+<p>Open the UI at <code>http://&lt;node-ip&gt;:30080</code>, where <code>&lt;node-ip&gt;</code> is the IP of any cluster node:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># For Minikube:</span>
+minikube<span class="w"> </span>ip
+
+<span class="c1"># Or use port-forwarding if NodePort access is not available:</span>
+kubectl<span class="w"> </span>-n<span class="w"> </span>cmf<span class="w"> </span>port-forward<span class="w"> </span>svc/nginx<span class="w"> </span><span class="m">8080</span>:80
+<span class="c1"># then open http://localhost:8080</span>
+</code></pre></div>
+<h4 id="verifying-the-deployment">Verifying the Deployment<a class="headerlink" href="#verifying-the-deployment" title="Permanent link">¤</a></h4>
+<p>Confirm that all components are working:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># All pods should be Running and Ready (1/1)</span>
+kubectl<span class="w"> </span>-n<span class="w"> </span>cmf<span class="w"> </span>get<span class="w"> </span>pods
+
+<span class="c1"># All services should be present (nginx, server, ui, tensorboard, mcp, postgres)</span>
+kubectl<span class="w"> </span>-n<span class="w"> </span>cmf<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>-n<span class="w"> </span>cmf
+
+<span class="c1"># UI is reachable through nginx (expect HTTP 200)</span>
+curl<span class="w"> </span>-s<span class="w"> </span>-o<span class="w"> </span>/dev/null<span class="w"> </span>-w<span class="w"> </span><span class="s2">"%{http_code}\n"</span><span class="w"> </span>http://&lt;node-ip&gt;:30080/
+
+<span class="c1"># CMF Server API responds through the /api route (expect HTTP 200)</span>
+curl<span class="w"> </span>-s<span class="w"> </span>-o<span class="w"> </span>/dev/null<span class="w"> </span>-w<span class="w"> </span><span class="s2">"%{http_code}\n"</span><span class="w"> </span>http://&lt;node-ip&gt;:30080/api/v1/artifacts
+
+<span class="c1"># TensorBoard is proxied (expect HTTP 200)</span>
+curl<span class="w"> </span>-s<span class="w"> </span>-o<span class="w"> </span>/dev/null<span class="w"> </span>-w<span class="w"> </span><span class="s2">"%{http_code}\n"</span><span class="w"> </span>http://&lt;node-ip&gt;:30080/tensor_board/
+
+<span class="c1"># MCP Server health endpoint (expect HTTP 200)</span>
+curl<span class="w"> </span>-s<span class="w"> </span>-o<span class="w"> </span>/dev/null<span class="w"> </span>-w<span class="w"> </span><span class="s2">"%{http_code}\n"</span><span class="w"> </span>http://&lt;node-ip&gt;:30832/health
+
+<span class="c1"># Check logs of individual components</span>
+kubectl<span class="w"> </span>-n<span class="w"> </span>cmf<span class="w"> </span>logs<span class="w"> </span>deploy/server
+kubectl<span class="w"> </span>-n<span class="w"> </span>cmf<span class="w"> </span>logs<span class="w"> </span>deploy/nginx
+</code></pre></div>
+<h4 id="connecting-the-cmf-client">Connecting the CMF Client<a class="headerlink" href="#connecting-the-cmf-client" title="Permanent link">¤</a></h4>
+<p>Initialize the CMF client against the Kubernetes deployment:</p>
+<div class="highlight"><pre><span></span><code>cmf<span class="w"> </span>init<span class="w"> </span><span class="nb">local</span><span class="w"> </span>--path<span class="w"> </span>&lt;local-storage-path&gt;<span class="w"> </span>--git-remote-url<span class="w"> </span>&lt;git-url&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--cmf-server-url<span class="w"> </span>http://&lt;node-ip&gt;:30080
+</code></pre></div>
+<h3 id="customizing-the-deployment">Customizing the Deployment<a class="headerlink" href="#customizing-the-deployment" title="Permanent link">¤</a></h3>
+<p>Configuration is done through <code>values.yaml</code>. Key options:</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nginx.service.type</code></td>
+<td><code>NodePort</code></td>
+<td>Change to <code>LoadBalancer</code> or <code>ClusterIP</code> for other exposure models</td>
+</tr>
+<tr>
+<td><code>nginx.service.httpNodePort</code></td>
+<td><code>30080</code></td>
+<td>NodePort for HTTP access to the UI/API</td>
+</tr>
+<tr>
+<td><code>mcp.external.nodePort</code></td>
+<td><code>30832</code></td>
+<td>NodePort for external MCP access</td>
+</tr>
+<tr>
+<td><code>postgres.auth.user</code> / <code>postgres.auth.password</code></td>
+<td><code>myuser</code> / <code>mypassword</code></td>
+<td>PostgreSQL credentials</td>
+</tr>
+<tr>
+<td><code>storage.mode</code></td>
+<td><code>pvc</code></td>
+<td>Set to <code>hostPath</code> for Minikube-style host directories</td>
+</tr>
+<tr>
+<td><code>storage.&lt;component&gt;.size</code> / <code>storageClass</code></td>
+<td>varies</td>
+<td>Per-component PVC sizing and storage class</td>
+</tr>
+<tr>
+<td><code>neo4j.enabled</code></td>
+<td><code>false</code></td>
+<td>Optionally deploy Neo4j</td>
+</tr>
+<tr>
+<td><code>&lt;component&gt;.image.repository</code> / <code>tag</code></td>
+<td><code>federcmf/*</code></td>
+<td>Override image registry or tags</td>
+</tr>
+</tbody>
+</table>
+<p>Apply overrides with a values file or <code>--set</code> flags:</p>
+<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>cmf<span class="w"> </span>charts/cmf<span class="w"> </span>--namespace<span class="w"> </span>cmf<span class="w"> </span>-f<span class="w"> </span>my-values.yaml
+<span class="c1"># or, for example:</span>
+helm<span class="w"> </span>upgrade<span class="w"> </span>cmf<span class="w"> </span>charts/cmf<span class="w"> </span>--namespace<span class="w"> </span>cmf<span class="w"> </span>--set<span class="w"> </span>postgres.auth.password<span class="o">=</span>secret
+</code></pre></div>
+<h3 id="uninstallation">Uninstallation<a class="headerlink" href="#uninstallation" title="Permanent link">¤</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Remove the CMF release (retains persistent data)</span>
+helm<span class="w"> </span>uninstall<span class="w"> </span>cmf<span class="w"> </span>--namespace<span class="w"> </span>cmf
+</code></pre></div>
+<p>To also remove the persistent data (all metadata, uploaded artifacts, and TensorBoard logs):</p>
+<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>cmf<span class="w"> </span>delete<span class="w"> </span>pvc<span class="w"> </span>--all
+</code></pre></div>
+<p>To remove everything, including the namespace:</p>
+<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>uninstall<span class="w"> </span>cmf<span class="w"> </span>--namespace<span class="w"> </span>cmf
+kubectl<span class="w"> </span>delete<span class="w"> </span>namespace<span class="w"> </span>cmf
+</code></pre></div>
+<blockquote>
+<p>⚠️ <strong>Warning:</strong> Deleting PVCs permanently removes all CMF metadata and logs. Export any data you need before uninstalling.</p>
 </blockquote>
 <hr />
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">¤</a></h2>
