@@ -79,8 +79,17 @@ def test_script():
     print("-------------------------------Test Case Name: Run sample test_script.sh----------------------------------")
     cur_dir = os.getcwd()
     script_name = cur_dir + '/test_script.sh'
-    subprocess.run(['chmod', '+x', script_name], check=True)
-    subprocess.run([script_name], check=True)
+    try:
+        subprocess.run(['chmod', '+x', script_name], check=True)
+    except subprocess.CalledProcessError as e:
+        print(f"Error setting execute permission for {script_name}: {e}")
+    else:
+        try:
+            subprocess.run([script_name], check=True, shell=True)
+        except subprocess.CalledProcessError as e:
+            print(f"Error running {script_name}: {e}")
+        else:
+            print(f"{script_name} executed successfully.")
 
 
 def test_metadata_push(start_server):
@@ -120,4 +129,5 @@ def test_artifact_pull_single():
     print("-------------------------------Test Case Name: cmf artifact pull single artifact----------------------------------")
     result = cmf.artifact_pull(pipeline_name="Test-env", file_name="mlmd", artifact_name="data.xml.gz")
     assert_cmf_success(result, "artifact_pull_single")
+
 

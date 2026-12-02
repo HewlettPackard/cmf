@@ -20,11 +20,9 @@ concurrency:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # 1. Python lint + cmflib library unit tests, on Python 3.10-3.11.
-  #    Each version runs independently. A passing version drops a marker file;
-  #    the "python-gate" job below goes green if AT LEAST ONE version passed.
-  #    (cmf-server tests are NOT here: the server code uses "int | None" syntax
-  #    that needs Python 3.10+, so they run in their own job below.)
+  # 1. Python lint + cmflib library unit tests, on Python 3.9-3.11.
+  #    Every matrix version must pass. Server API tests run in the Python 3.10
+  #    MAT job below because the server uses Python 3.10-only syntax.
   # ---------------------------------------------------------------------------
   python-checks:
     name: Python 3.${{ matrix.python-minor }} (lint, unit)
@@ -33,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-minor: ["10", "11"]
+        python-minor: ["9", "10", "11"]
 
 
     steps:
@@ -70,21 +68,6 @@ jobs:
           name: reports-py3.${{ matrix.python-minor }}
           path: reports/
           if-no-files-found: ignore
-
-
-      # Reached only when every step above succeeded for this Python version.
-      - name: Record that this Python version passed
-        run: |
-          mkdir -p pass
-          echo "3.${{ matrix.python-minor }}" > pass/version.txt
-
-
-      - name: Upload pass marker
-        uses: actions/upload-artifact@v4
-        with:
-          name: python-pass-3.${{ matrix.python-minor }}
-          path: pass/version.txt
-
   # ---------------------------------------------------------------------------
   # 2. MAT (Minimum Acceptance Testing): cmf-client local backend + live
   #    cmf-server REST API tests against a docker compose stack.
@@ -228,4 +211,4 @@ jobs:
       - name: Build UI
         run: npm run build --prefix ui
         env:
-          CI: "false" 
+          CI: "false"
