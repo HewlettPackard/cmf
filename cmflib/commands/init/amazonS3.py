@@ -28,7 +28,6 @@ from cmflib.dvc_wrapper import (
     dvc_add_remote_repo,
     dvc_add_attribute,
     dvc_add_secret_attribute,
-    git_modify_remote_url,
     check_git_config,
     git_add_or_modify_remote_url,
 )
