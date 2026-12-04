@@ -104,6 +104,8 @@ services:
       context: ./ui
       dockerfile: Dockerfile
     environment:
+      # Optional: set to an absolute URL only if the API is on a different host
+      # than the UI. When unset, the browser uses its own origin (window.location.origin).
       REACT_APP_CMF_API_URL: ${REACT_APP_CMF_API_URL}
       KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-d3dsearch}
     depends_on:
