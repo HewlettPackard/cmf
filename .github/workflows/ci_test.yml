@@ -2,21 +2,18 @@ name: CMF Python CI
 
 
 on:
-  push:
-    branches: ["master"]
   pull_request:
     branches: ["master"]
-  workflow_dispatch:
-
+    types: [opened, synchronize, reopened]
+  push:
+    branches: ["master"]
 
 permissions:
   contents: read
 
-
 concurrency:
-  group: cmf-ci-${{ github.event.pull_request.number || github.ref }}
+  group: cmf-ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
-
 
 jobs:
   # ---------------------------------------------------------------------------
