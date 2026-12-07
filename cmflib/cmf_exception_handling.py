@@ -414,3 +414,101 @@ class GitConfigNotSet(CmfFailure):
             f"  git config --global user.name \"Your Name\"\n"
             f"  git config --global user.email \"your.email@example.com\""
         )
+
+
+def _server_step_context(step: Optional[str], completed_step: Optional[str]):
+    """Return the request description and the note about an earlier step for cmf-server errors."""
+    what = f"the {step}" if step else "the request"
+    done = f"\nThe {completed_step} before it succeeded." if completed_step else ""
+    return what, done
+
+
+class CmfServerAuthRequired(CmfFailure):
+    """Exception raised when the cmf-server answers a request with HTTP 401.
+
+    The message names the ways to provide a bearer token. It never contains
+    the token itself or the server's response body.
+
+    Args:
+        server_url: URL of the cmf-server that refused the request.
+        token_source: Description of where the rejected token came from
+            (for example "CMF_SERVER_TOKEN environment variable"), or None if
+            no token was sent.
+        step: The request that was refused, for example "label upload".
+        completed_step: An earlier request of the same command that succeeded,
+            for example "metadata push", or None.
+        return_code: CMF return code.
+    """
+    def __init__(
+        self,
+        server_url: str,
+        token_source: Optional[str] = None,
+        step: Optional[str] = None,
+        completed_step: Optional[str] = None,
+        return_code=128,
+    ):
+        self.server_url = server_url
+        self.token_source = token_source
+        self.step = step
+        self.completed_step = completed_step
+        super().__init__(return_code)
+
+    def remedies(self) -> List[str]:
+        """Return the ways a user can provide a token, one per line."""
+        return [
+            "Set the CMF_SERVER_TOKEN environment variable to the token.",
+            "Set the CMF_SERVER_TOKEN_FILE environment variable to the path of a file holding the token.",
+        ]
+
+    def handle(self):
+        what, done = _server_step_context(self.step, self.completed_step)
+        if self.token_source:
+            reason = (
+                f"The cmf-server at {self.server_url} refused {what} (HTTP 401): it rejected "
+                f"the bearer token from the {self.token_source}, which may have expired."
+            )
+        else:
+            reason = (
+                f"The cmf-server at {self.server_url} refused {what} (HTTP 401): it requires "
+                f"authentication, and no bearer token is configured."
+            )
+        steps = "\n".join(f"  {i}. {line}" for i, line in enumerate(self.remedies(), 1))
+        return f"ERROR: {reason}{done}\nProvide a token in one of these ways:\n{steps}"
+
+
+class CmfServerForbidden(CmfFailure):
+    """Exception raised when the cmf-server answers a request with HTTP 403.
+
+    The message never contains the token or the server's response body.
+
+    Args:
+        server_url: URL of the cmf-server that refused the request.
+        token_source: Where the token sent with the request came from, or None.
+        step: The request that was refused, for example "metadata push".
+        completed_step: An earlier request of the same command that succeeded, or None.
+        return_code: CMF return code.
+    """
+    def __init__(
+        self,
+        server_url: str,
+        token_source: Optional[str] = None,
+        step: Optional[str] = None,
+        completed_step: Optional[str] = None,
+        return_code=129,
+    ):
+        self.server_url = server_url
+        self.token_source = token_source
+        self.step = step
+        self.completed_step = completed_step
+        super().__init__(return_code)
+
+    def handle(self):
+        what, done = _server_step_context(self.step, self.completed_step)
+        if self.token_source:
+            reason = (
+                f"The cmf-server at {self.server_url} accepted the bearer token from the "
+                f"{self.token_source}, but this user is not allowed {what} (HTTP 403)."
+            )
+        else:
+            reason = f"The cmf-server at {self.server_url} refused {what} (HTTP 403: forbidden)."
+        return f"ERROR: {reason}{done}\nAsk the cmf-server administrator for access."
