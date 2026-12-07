@@ -1932,6 +1932,8 @@ def cmf_init(type: str = "",
         key_id: str = "",
         key_path: str = "",
         key_issuer: str = "",
+        access_token: str = "",
+        no_ssl_verify: bool = False,
         neo4j_user: t.Optional[str] = None,
         neo4j_password: t.Optional[str] = None,
         neo4j_uri: t.Optional[str] = None,
@@ -1963,11 +1965,15 @@ def cmf_init(type: str = "",
         user: SSH remote username. (required)
         password: SSH remote password. (required)
         port: SSH remote port. (required)
-        osdf_path: OSDF Origin Path. (required)
-        osdf_cache: OSDF Cache Path (required).
-        key_id: OSDF Key ID. (required)
-        key_path: OSDF Private Key Path. (required)
-        key_issuer: OSDF Key Issuer URL. (required)
+        osdf_path: OSDF origin URL, including port and path. (required for "osdfremote")
+        osdf_cache: OSDF cache or director URL. (optional)
+        access_token: OSDF token, or the path of a file holding one. (optional)
+        key_id: OSDF key ID, to mint tokens from a private key. (optional)
+        key_path: OSDF private key path. (optional)
+        key_issuer: OSDF token issuer URL. (optional)
+        no_ssl_verify: Do not verify the OSDF origin's and cache's TLS certificates. (optional)
+            For "osdfremote", give access_token, or all of key_id, key_path and key_issuer,
+            or neither to use ~/.fdp/osdf_token or WLCG bearer token discovery.
         cmf_server_url: CMF server URL. (default: "http://127.0.0.1:80")
         neo4j_user: Neo4j database username. (optional)
         neo4j_password: Neo4j database password. (optional)
@@ -2010,6 +2016,7 @@ def cmf_init(type: str = "",
         'key_id': key_id,
         'key_path': key_path, 
         'key-issuer': key_issuer,
+        'access_token': access_token,
         }
 
     status_args=non_related_args(type, args)
@@ -2089,9 +2096,11 @@ def cmf_init(type: str = "",
 
         return output
 
-    # Required arguments: osdf_path, key_id, key_path, key_issuer, git_remote_url
-    # Optional arguments: osdf_cache, cmf_server_url, neo4j_user, neo4j_password, neo4j_uri
-    elif type == "osdfremote" and osdf_path != "" and key_id != "" and key_path != "" and key_issuer != "" and git_remote_url != "":
+    # Required arguments: osdf_path, git_remote_url
+    # Optional arguments: osdf_cache, access_token, key_id, key_path, key_issuer, no_ssl_verify,
+    #                     cmf_server_url, neo4j_user, neo4j_password, neo4j_uri
+    # `cmf init osdfremote` checks that some token source is available.
+    elif type == "osdfremote" and osdf_path != "" and git_remote_url != "":
         """Initialize osdfremote repository"""
         output = _init_osdfremote(
             osdf_path,
@@ -2104,6 +2113,8 @@ def cmf_init(type: str = "",
             neo4j_user,
             neo4j_password,
             neo4j_uri,
+            access_token,
+            no_ssl_verify,
         )
         if status_args != []:
             logger.info("There are non-related arguments: "+",".join(status_args)+".Please remove them.")
@@ -2120,7 +2131,7 @@ def non_related_args(type : str, args : dict):
     minioS3=["url", "endpoint_url", "access_key_id", "secret_key", "git_remote_url"]
     amazonS3=["url", "access_key_id", "secret_key", "session_token", "git_remote_url"]
     sshremote=["path", "user", "port", "password", "git_remote_url"]
-    osdfremote=["osdf_path", "osdf_cache", "key_id", "key_path", "key-issuer", "git_remote_url"]
+    osdfremote=["osdf_path", "osdf_cache", "key_id", "key_path", "key-issuer", "access_token", "git_remote_url"]
 
 
     dict_repository_args={"local" : local, "minioS3" : minioS3, "amazonS3" : amazonS3, "sshremote" : sshremote, "osdfremote": osdfremote}

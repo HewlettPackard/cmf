@@ -53,10 +53,10 @@ def test_cmf_init_osdf(cmf_server_url):
 
     result = cmf.cmf_init(
         type="osdfremote",
-        path=path,
+        osdf_path=path,
         git_remote_url=git_remote_url,
         cmf_server_url=cmf_server_url,
-        cache=cache,
+        osdf_cache=cache,
         access_token=access_token,
     )
     assert_cmf_init_success(result, BACKEND, "cmf_init_osdf")
