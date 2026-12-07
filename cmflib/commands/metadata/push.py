@@ -37,7 +37,9 @@ from cmflib.cmf_exception_handling import (
     InternalServerError,
     InvalidTensorboardFilePath,
     MissingArgument,
-    DuplicateArgumentNotAllowed
+    DuplicateArgumentNotAllowed,
+    CmfServerAuthRequired,
+    CmfServerForbidden,
 )
 
 # This class pushes mlmd file to cmf-server
@@ -56,6 +58,17 @@ class CmdMetadataPush(CmdBase):
         return found_files
 
     def run(self, live):
+        # Set once the metadata itself has been pushed, so that an auth error from a
+        # later upload (python env, labels, tensorboard) can say the push succeeded.
+        self.mlmd_pushed = False
+        try:
+            return self._push(live)
+        except (CmfServerAuthRequired, CmfServerForbidden) as err:
+            if self.mlmd_pushed:
+                err.completed_step = "metadata push"
+            raise
+
+    def _push(self, live):
         current_directory = mlmd_directory = os.getcwd()
         mlmd_file_name = "./mlmd"
         
@@ -140,6 +153,7 @@ class CmdMetadataPush(CmdBase):
             elif status_code == 500:
                 raise InternalServerError
             elif status_code == 200:
+                self.mlmd_pushed = True
                 # the only question remains how we want to percieve the failure of upload of the python env files 
                 # for now, it is considered as non-consequential.
                 # that means it's failure/success doesn't matter.
