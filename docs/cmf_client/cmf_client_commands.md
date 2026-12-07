@@ -381,6 +381,7 @@ Usage: cmf metadata push [-h] -p [pipeline_name] -f [file_name] -e [exec_uuid] -
 ```
 
 `cmf metadata push` command pushes the metadata file from the local machine to the CMF Server.
+If the CMF Server requires authentication, see [CMF Server authentication](#cmf-server-authentication).
 
 ```
 cmf metadata push -p 'pipeline-name' -f '/path/to/mlmd-file-name' -e 'execution_uuid' -t '/path/to/tensorboard-log'
@@ -426,6 +427,45 @@ Optional Arguments
   -f [file_name], --file_name [file_name]                  Specify the absolute or relative path for the input metadata file.
   -j [json_file_name], --json_file_name [json_file_name]   Specify output json file name with full path.
 ```
+
+
+## CMF Server authentication
+
+A CMF Server can require a Keycloak bearer token on its `/api/v1` routes (`KEYCLOAK_AUTH_MODE=required`).
+The `cmf` client then sends `Authorization: Bearer <token>` with every request to the server: `cmf metadata push`,
+`cmf metadata pull`, and the tensorboard, Python environment and label uploads. It takes the token from the first
+of these environment variables that is set:
+
+1. `CMF_SERVER_TOKEN`: the raw token.
+2. `CMF_SERVER_TOKEN_FILE`: the path of a file holding the token. The file can hold the raw token or the JSON
+   response of the server's `/api/v1/auth/token` endpoint.
+
+Both are per-user settings. Nothing is stored in `.cmfconfig`, which may be committed to git and shared with
+collaborators. Keep a token file outside the repository and readable only by you (`chmod 600`).
+
+```bash
+# Get a token from the server (it adds its own client secret) and keep the response in a private file.
+# printf is a shell builtin, so the password does not appear in the process list.
+read -rp 'Username: ' CMF_USER; read -rsp 'Password: ' CMF_PASS; echo
+umask 077
+printf '{"grant_type":"password","client_id":"<client_id>","username":"%s","password":"%s"}' "$CMF_USER" "$CMF_PASS" \
+  | curl -sS -X POST http://x.x.x.x:8080/api/v1/auth/token -H 'Content-Type: application/json' -d @- \
+  > ~/.cmf-server-token.json
+unset CMF_PASS
+export CMF_SERVER_TOKEN_FILE=~/.cmf-server-token.json
+cmf metadata push -p 'pipeline-name'
+```
+
+If neither variable is set, no `Authorization` header is sent, so servers with authentication off work as before.
+Tokens are never printed or logged. If the server answers:
+
+- **HTTP 401** (no token, or the token was rejected or has expired), the command stops and lists the ways to provide a token.
+- **HTTP 403** (the token is valid but the user is not allowed the action), the command stops and says so.
+
+Both messages name the request that was refused. If `cmf metadata push` pushed the metadata and a later upload was
+refused, the message says the metadata push succeeded.
+
+Keycloak access tokens are short-lived (minutes), so get a fresh token shortly before a push.
 
 
 ## cmf artifact
