@@ -21,6 +21,7 @@ from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from server.app.schemas.responses import error_response
 from server.app.api.v1 import api_router
+from server.app.api.v2 import api_router as api_v2_router
 from server.app.middleware.keycloak import KeycloakBearerMiddleware
 dotenv.load_dotenv()
 
@@ -74,6 +75,7 @@ app = FastAPI(
 app.state.mlmd = mlmd_state
 
 app.include_router(api_router)
+app.include_router(api_v2_router)
 
 
 def custom_openapi():
