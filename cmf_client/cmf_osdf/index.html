@@ -1796,8 +1796,9 @@ Execute the 'cmf init' command.
    - <code>--key-id</code>: (Optional) The key identifier for authentication (required if --access-token not provided)
    - <code>--key-path</code>: (Optional) Path to the private key file for token generation (required if --access-token not provided)
    - <code>--key-issuer</code>: (Optional) The issuer URL for token generation (required if --access-token not provided)
-   - <code>--git-remote-url</code>: (Required) Git repository URL for version control</p>
-<p><strong>Note:</strong> You must provide either <code>--access-token</code> OR all three key parameters (<code>--key-id</code>, <code>--key-path</code>, <code>--key-issuer</code>), or have a token at <code>~/.fdp/osdf_token</code>.</p>
+   - <code>--git-remote-url</code>: (Required) Git repository URL for version control
+   - <code>--no-ssl-verify</code>: (Optional) Skip TLS certificate checks on the origin and cache, e.g. for a test origin with a self-signed certificate. Certificates are verified by default.</p>
+<p><strong>Note:</strong> You must provide either <code>--access-token</code> OR all three key parameters (<code>--key-id</code>, <code>--key-path</code>, <code>--key-issuer</code>), or have a token at <code>~/.fdp/osdf_token</code> or in a WLCG discovery location (<code>$BEARER_TOKEN</code>, <code>$BEARER_TOKEN_FILE</code>, <code>$XDG_RUNTIME_DIR/bt_u&lt;uid&gt;</code>, <code>/tmp/bt_u&lt;uid&gt;</code>).</p>
 <ol>
 <li>
 <p>Execute <code>cmf init show</code> to check the CMF configuration.</p>
@@ -1820,6 +1821,7 @@ Execute the 'cmf init' command.
 <li><strong>Pre-generated token file</strong> (recommended): Store your token in a file (default location: <code>~/.fdp/osdf_token</code>) or specify with <code>--access-token</code></li>
 <li><strong>Raw token string</strong>: Provide the token directly with <code>--access-token "your-token-string"</code></li>
 <li><strong>Dynamic token generation</strong>: Provide private key (<code>--key-path</code>), key ID (<code>--key-id</code>), and issuer URL (<code>--key-issuer</code>)</li>
+<li><strong>WLCG bearer token discovery</strong>: with none of the above, CMF uses the token that Pelican and HTCondor tools would find: <code>$BEARER_TOKEN</code>, the file named by <code>$BEARER_TOKEN_FILE</code>, <code>$XDG_RUNTIME_DIR/bt_u&lt;uid&gt;</code> or <code>/tmp/bt_u&lt;uid&gt;</code>. It is looked up again before each push and pull, so a refreshed token is picked up.</li>
 <li><strong>Token Validation:</strong> Before each push/pull operation, CMF automatically validates the token and displays its status including:</li>
 <li>Issuer, Subject, Audience, and Scope</li>
 <li>Issue and expiration timestamps</li>
