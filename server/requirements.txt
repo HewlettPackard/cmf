@@ -11,3 +11,5 @@ psycopg[binary]
 httpx
 jsonpath_ng
 sqlalchemy[asyncio]
+PyJWT
+cryptography
