@@ -120,6 +120,9 @@ class Cmf:
             If a pipeline already exist with the same name, the existing pipeline object is reused.
         custom_properties: Additional properties of the pipeline that needs to be stored.
         graph: If set to true, the libray also stores the relationships in the provided graph database.
+        async_logging: Opt in to serial logging in a child process. Methods return futures.
+        finalize_timeout: Maximum seconds to wait after submitting async finalization;
+            None waits without a timeout.
     
     The following
     variables should be set: `neo4j_uri` (graph server URI), `neo4j_user` (user name) and
@@ -149,22 +152,13 @@ class Cmf:
         custom_properties: t.Optional[t.Dict] = None,
         graph: bool = False,
         is_server: bool = False,
-        async_logging: bool = True,
-        finalize_timeout: int = 300,
+        async_logging: bool = False,
+        finalize_timeout: t.Optional[float] = None,
     ):
-        """
-        Factory method that returns appropriate CMF implementation.
-        
-        By default (async_logging=True), returns CmfAsyncProxy which uses a single
-        shared subprocess for ALL Cmf instances.
-        
-        This provides day-one design benefits: async mode doesn't waste 
-        resources on database connections and initialization in main process.
-        
-        The shared subprocess architecture scales to 1000+ concurrent Cmf instances
-        without resource exhaustion.
-        """
-        if async_logging and not is_server:
+        """Return the opt-in asynchronous client or the synchronous Cmf."""
+        if async_logging and is_server:
+            raise ValueError("Asynchronous logging is not supported in server mode")
+        if async_logging:
             # Return async proxy with shared subprocess
             logger.info("[Cmf Factory] Creating CmfAsyncProxy (shared subprocess) for async logging")
             return CmfAsyncProxy(
@@ -187,8 +181,8 @@ class Cmf:
         custom_properties: t.Optional[t.Dict] = None,
         graph: bool = False,
         is_server: bool = False,
-        async_logging: bool = True,
-        finalize_timeout: int = 300,
+        async_logging: bool = False,
+        finalize_timeout: t.Optional[float] = None,
     ):
         #path to directory
         self.cmf_init_path = filepath.rsplit("/",1)[0] \

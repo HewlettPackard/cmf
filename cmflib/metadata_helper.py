@@ -79,6 +79,7 @@ def put_artifact(store, artifact: metadata_store_pb2.Artifact):  # type: ignore 
         store.put_artifacts([artifact])
     except Exception as e:
         print('Failed to put artifact . Exception: "{}"'.format(str(e)), file=sys.stderr)
+        raise
 
 
 def get_or_create_artifact_type(store, type_name, properties: t.Optional[dict] = None) -> metadata_store_pb2.ArtifactType:   # type: ignore  # Artifact type not recognized by mypy, using ignore to bypass

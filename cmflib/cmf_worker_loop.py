@@ -1,229 +1,144 @@
-"""
-CMF Worker Loop - Runs in the subprocess.
+"""Serial worker for opt-in CMF logging."""
 
-This module contains the worker loop that executes CMF operations in a separate process.
-All CMF instances in the main process share this single worker subprocess.
-"""
-
-import multiprocessing
-import traceback
 import logging
-import time
+import os
+import pickle
+import subprocess
 import typing as t
 
 logger = logging.getLogger(__name__)
 
 
-def worker_loop(
-    task_queue: multiprocessing.Queue,
-    result_queue: multiprocessing.Queue,
-    shutdown_event: multiprocessing.Event
-):
-    """
-    Main worker loop that runs in the subprocess.
-    
-    This loop:
-    1. Pulls tasks from task_queue
-    2. Executes the task (CMF operations)
-    3. Puts the result back in result_queue
-    4. Continues until shutdown_event is set
-    
-    Args:
-        task_queue: Queue to receive tasks from main process
-        result_queue: Queue to send results back to main process
-        shutdown_event: Event to signal shutdown
-    """
-    logger.info(f"[CMF Worker] Worker subprocess started (PID: {multiprocessing.current_process().pid})")
-    
-    # Import here to avoid circular dependency and to keep imports isolated in subprocess
-    from cmflib.cmf import Cmf
-    
-    # Map session_id -> Cmf instance
-    # Each Cmf object in main process gets a corresponding real Cmf instance here
-    cmf_sessions: t.Dict[str, Cmf] = {}
-    
-    try:
-        while not shutdown_event.is_set():
-            try:
-                # Wait for next task (with timeout to check shutdown_event)
-                task = task_queue.get(timeout=1.0)
-                
-                if task is None:  # Poison pill
-                    logger.info("[CMF Worker] Received poison pill, shutting down")
-                    break
-                
-                # Extract task details
-                task_id = task.get("task_id")
-                session_id = task.get("session_id")
-                method = task.get("method")
-                kwargs = task.get("kwargs", {})
-                
-                logger.debug(f"[CMF Worker] Executing task {task_id}: {session_id}.{method}")
-                
-                # Execute the task
-                result = execute_task(
-                    cmf_sessions=cmf_sessions,
-                    session_id=session_id,
-                    method=method,
-                    kwargs=kwargs
-                )
-                
-                # Send result back with error handling
-                try:
-                    result_queue.put({
-                        "task_id": task_id,
-                        "status": "success",
-                        "result": result
-                    }, timeout=5.0)
-                except Exception as e:
-                    logger.error(f"[CMF Worker] Failed to send result for task {task_id}: {e}")
-                    # Result is lost - main process will eventually timeout
-                    # This is logged for debugging but cannot be recovered here
-                
-            except multiprocessing.queues.Empty:
-                # Timeout - just check shutdown_event again
-                continue
-                
-            except Exception as e:
-                # Task execution error - send back error result
-                logger.error(f"[CMF Worker] Error executing task {task_id}: {e}")
-                try:
-                    result_queue.put({
-                        "task_id": task_id,
-                        "status": "error",
-                        "error": str(e),
-                        "traceback": traceback.format_exc()
-                    }, timeout=5.0)
-                except Exception as put_error:
-                    logger.error(f"[CMF Worker] Failed to send error result for task {task_id}: {put_error}")
-                    # Error result is lost - main process will timeout
-    
-    except KeyboardInterrupt:
-        logger.info("[CMF Worker] Interrupted by keyboard")
-    
-    except Exception as e:
-        logger.error(f"[CMF Worker] Fatal error in worker loop: {e}")
-        traceback.print_exc()
-    
-    finally:
-        # Cleanup: close all Cmf sessions
-        logger.info("[CMF Worker] Cleaning up CMF sessions")
-        for session_id, cmf in list(cmf_sessions.items()):
-            try:
-                if hasattr(cmf, 'driver') and cmf.graph and cmf.driver:
-                    cmf.driver.close()
-            except Exception as e:
-                logger.error(f"[CMF Worker] Error closing session {session_id}: {e}")
-        
-        logger.info("[CMF Worker] Worker subprocess shutting down")
+def _close_session(session: t.Any) -> None:
+    if getattr(session, "graph", False):
+        driver = getattr(session, "driver", None)
+        if driver is not None:
+            driver.close()
 
 
-def execute_task(
-    cmf_sessions: t.Dict[str, t.Any],
-    session_id: str,
-    method: str,
-    kwargs: t.Dict
+def _repository(path: str) -> t.Optional[str]:
+    result = subprocess.run(
+        ["git", "-C", path, "rev-parse", "--show-toplevel"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return os.path.realpath(result.stdout.strip()) if result.returncode == 0 else None
+
+
+def _check_session_branches(sessions: dict, filepath: str) -> None:
+    existing = [
+        session for session in sessions.values()
+        if hasattr(session, "cmf_init_path") and hasattr(session, "branch_name")
+    ]
+    if not existing:
+        return
+    directory = os.path.dirname(filepath) or os.getcwd()
+    repository = _repository(directory)
+    if repository is None:
+        return
+    branch = os.path.basename(filepath)
+    for session in existing:
+        if (
+            session.branch_name != branch
+            and _repository(session.cmf_init_path) == repository
+        ):
+            raise RuntimeError(
+                "Concurrent async sessions in the same Git working tree must use "
+                "the same metadata branch (filepath basename)"
+            )
+
+
+def _execute(
+    sessions: dict, session_id: str, method: str, args: tuple, kwargs: dict
 ) -> t.Any:
-    """
-    Execute a CMF task.
-    
-    Routes the method call to the appropriate handler based on the method name.
-    
-    Args:
-        cmf_sessions: Dictionary mapping session_id to Cmf instances
-        session_id: Unique identifier for the CMF session
-        method: Name of the CMF method to call
-        kwargs: Keyword arguments for the method
-    
-    Returns:
-        Result of the method execution (usually None for logging operations)
-    """
-    # Special commands for session management
     if method == "_init_session":
-        return _init_session_handler(cmf_sessions, session_id, kwargs)
-    
-    elif method == "_cleanup_session":
-        return _cleanup_session_handler(cmf_sessions, session_id)
-    
-    # Regular CMF methods
-    elif session_id not in cmf_sessions:
-        raise ValueError(f"Session {session_id} not found. Call _init_session first.")
-    
-    # Get the Cmf instance for this session
-    cmf = cmf_sessions[session_id]
-    
-    # Call the method on the Cmf instance
-    method_func = getattr(cmf, method)
-    result = method_func(**kwargs)
-    
+        from cmflib.cmf import Cmf
+
+        _check_session_branches(sessions, kwargs.get("filepath", "mlmd"))
+        sessions[session_id] = Cmf(*args, **kwargs, async_logging=False)
+        return None
+    if session_id not in sessions:
+        raise RuntimeError(f"CMF session {session_id} was not initialized")
+    session = sessions[session_id]
+    if method == "_barrier":
+        return None
+    if method == "_commit_dataslice":
+        dataslice = session.create_dataslice(kwargs["name"])
+        for path, properties in kwargs["props"].items():
+            dataslice.add_data(path, custom_properties=properties)
+        return dataslice.commit(custom_properties=kwargs["custom_properties"])
+    result = getattr(session, method)(*args, **kwargs)
+    if method in ("log_dataset", "log_model") and result is None:
+        raise RuntimeError(f"{method} did not return an artifact")
     return result
 
 
-def _init_session_handler(
-    cmf_sessions: t.Dict[str, t.Any],
-    session_id: str,
-    kwargs: t.Dict
-) -> str:
-    """
-    Initialize a new CMF session.
-    
-    Creates a real Cmf instance (synchronous mode) for this session.
-    
-    Args:
-        cmf_sessions: Dictionary to store the new session
-        session_id: Unique identifier for this session
-        kwargs: Parameters to pass to Cmf constructor
-    
-    Returns:
-        Success message
-    """
-    from cmflib.cmf import Cmf
-    
-    logger.info(f"[CMF Worker] Initializing session: {session_id}")
-    
-    # Create a real Cmf instance in synchronous mode
-    cmf_sessions[session_id] = Cmf(
-        **kwargs,
-        async_logging=False  # IMPORTANT: Worker always uses synchronous mode
-    )
-    
-    logger.info(f"[CMF Worker] Session {session_id} initialized")
-    return f"Session {session_id} initialized"
-
-
-def _cleanup_session_handler(
-    cmf_sessions: t.Dict[str, t.Any],
-    session_id: str
-) -> str:
-    """
-    Clean up a CMF session.
-    
-    Closes resources and removes the session from the dictionary.
-    
-    Args:
-        cmf_sessions: Dictionary containing sessions
-        session_id: Session to clean up
-    
-    Returns:
-        Success message
-    """
-    if session_id not in cmf_sessions:
-        logger.warning(f"[CMF Worker] Cleanup: Session {session_id} not found")
-        return f"Session {session_id} not found"
-    
-    logger.info(f"[CMF Worker] Cleaning up session: {session_id}")
-    
-    cmf = cmf_sessions[session_id]
-    
-    # Close graph driver if exists
-    try:
-        if hasattr(cmf, 'driver') and cmf.graph and cmf.driver:
-            cmf.driver.close()
-    except Exception as e:
-        logger.error(f"[CMF Worker] Error closing driver for {session_id}: {e}")
-    
-    # Remove from dictionary
-    del cmf_sessions[session_id]
-    
-    logger.info(f"[CMF Worker] Session {session_id} cleaned up")
-    return f"Session {session_id} cleaned up"
+def worker_loop(task_queue: t.Any, result_queue: t.Any) -> None:
+    """Execute accepted tasks in order; a failed session is not advanced."""
+    sessions: t.Dict[str, t.Any] = {}
+    directories: t.Dict[str, str] = {}
+    failures: t.Dict[str, str] = {}
+    while True:
+        # Queue and protocol failures are fatal, not responses to a previous task.
+        payload = task_queue.get()
+        if payload is None:
+            result_queue.put(None)
+            return
+        task_id, session_id, method, args, kwargs = pickle.loads(payload)
+        original_dir = os.getcwd()
+        try:
+            if method == "_init_session":
+                working_directory = kwargs.pop("_working_directory")
+                os.chdir(working_directory)
+            elif session_id in directories:
+                os.chdir(directories[session_id])
+            if method == "_finalize_session":
+                session = sessions.pop(session_id, None)
+                directories.pop(session_id, None)
+                previous_error = failures.pop(session_id, None)
+                if session is not None:
+                    if previous_error is None:
+                        try:
+                            session.finalize()
+                        except Exception:
+                            try:
+                                _close_session(session)
+                            except Exception:
+                                logger.exception("Could not close failed CMF session %s", session_id)
+                            raise
+                    else:
+                        try:
+                            _close_session(session)
+                        except Exception as exc:
+                            raise RuntimeError(
+                                f"CMF session failed earlier: {previous_error}; "
+                                f"cleanup also failed: {exc}"
+                            ) from exc
+                if previous_error is not None:
+                    raise RuntimeError(f"CMF session failed earlier: {previous_error}")
+                value = None
+            else:
+                if session_id in failures:
+                    raise RuntimeError(
+                        f"CMF session stopped after an earlier failure: {failures[session_id]}"
+                    )
+                value = _execute(sessions, session_id, method, args, kwargs)
+                if method == "_init_session":
+                    directories[session_id] = working_directory
+            try:
+                result = pickle.dumps(value)
+            except Exception as exc:
+                raise RuntimeError(
+                    "The operation completed but its result could not be serialized; "
+                    f"side effects may have occurred: {exc}"
+                ) from exc
+        except Exception as exc:
+            message = f"{type(exc).__name__}: {exc}"
+            if method != "_finalize_session":
+                failures.setdefault(session_id, message)
+            result_queue.put((task_id, False, message))
+        else:
+            result_queue.put((task_id, True, result))
+        finally:
+            os.chdir(original_dir)
