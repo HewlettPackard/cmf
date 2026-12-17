@@ -9,7 +9,7 @@ build-backend = "hatchling.build"
 name = "cmf-jupyterlab-extension"
 version = "0.1.0"
 description = "CMF toolbar extension for JupyterLab 4 and Jupyter Notebook 7"
-requires-python = ">=3.9"
+requires-python = ">=3.9,<3.12"
 dependencies = []
 
 [tool.hatch.build.targets.wheel]

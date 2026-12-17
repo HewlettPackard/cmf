@@ -76,15 +76,22 @@ class CmfNotebookWidgetExtension
         }
       }
 
-      const activeIndex = notebook.activeCellIndex;
       model.sharedModel.insertCell(0, {
         cell_type: 'code',
         source: importHeader + importLine + '\n'
       });
-      if (activeIndex >= 0) {
-        notebook.activeCellIndex = activeIndex + 1;
-      }
       return 0;
+    };
+
+    const selectInsertedCell = (index: number): void => {
+      notebook.deselectAll();
+      notebook.activeCellIndex = index;
+      const cell = notebook.activeCell;
+      if (cell) {
+        void notebook.scrollToCell(cell).catch(error => {
+          void showErrorMessage('CMF: Could not scroll to the new cell', error);
+        });
+      }
     };
 
     const insertBelow = (source: string, importLine?: string): void => {
@@ -96,22 +103,7 @@ class CmfNotebookWidgetExtension
       }
       const index = Math.max(0, notebook.activeCellIndex + 1);
       model.sharedModel.insertCell(index, { cell_type: 'code', source });
-      notebook.activeCellIndex = index;
-    };
-
-    const updateSelected = (source: string, prepend = false): void => {
-      if (!writable()) {
-        return;
-      }
-      const cell = selectedCell();
-      if (!cell) {
-        return;
-      }
-      const current = cell.sharedModel.getSource();
-      const separator = current && !current.endsWith('\n') ? '\n' : '';
-      cell.sharedModel.setSource(
-        prepend ? source + current : current + separator + source
-      );
+      selectInsertedCell(index);
     };
 
     const notebookName = (): string =>
@@ -151,6 +143,7 @@ class CmfNotebookWidgetExtension
           `metawriter = cmf.Cmf(filepath=${JSON.stringify(name + '.mlmd')}, ` +
           `pipeline_name=${JSON.stringify(name)}, custom_properties={}, graph=False, is_server=False)\n`
       });
+      selectInsertedCell(importIndex + 1);
     });
 
     addButton('cmf-context-execution', 'Create CMF Context & Execution', codeIcon, () => {
@@ -165,16 +158,15 @@ class CmfNotebookWidgetExtension
       if (execution === null) {
         return;
       }
-      updateSelected(
+      insertBelow(
         '# Please update the PIPELINE STAGE & EXECUTION TYPE to match your use case\n' +
         `context = metawriter.create_context(pipeline_stage=${JSON.stringify(stage)}, custom_properties={})\n` +
-        `execution = metawriter.create_execution(execution_type=${JSON.stringify(execution)}, custom_properties={})\n`,
-        true
+        `execution = metawriter.create_execution(execution_type=${JSON.stringify(execution)}, custom_properties={})\n`
       );
     });
 
     addButton('cmf-log-dataset', 'Log dataset with label (log_dataset)', datasetIcon, () => {
-      updateSelected(
+      insertBelow(
         '# Please update the PATH, EVENT (input/output) and the LABEL details\n' +
         '_ = metawriter.log_dataset(url="PATH_TO_FILE", event="input/output", custom_properties={}, label="LABEL_NAME", label_properties={}, external=False)\n'
       );
@@ -197,28 +189,21 @@ class CmfNotebookWidgetExtension
     });
 
     addButton('cmf-log-model', 'Log model (log_model)', buildIcon, () => {
-      updateSelected(
+      insertBelow(
         '# Please update the PATH, EVENT, FRAMEWORK, MODEL TYPE & NAME\n' +
         '_ = metawriter.log_model(path="MODEL.pkl", event="input/output", model_framework="FRAMEWORK", model_type="TYPE", model_name="NAME", custom_properties={})\n'
       );
     });
 
     addButton('cmf-execution-metrics', 'Log execution metrics (log_execution_metrics)', executionMetricIcon, () => {
-      if (!writable() || !selectedCell()) {
-        return;
-      }
-      ensureImport('import sklearn.metrics as metrics');
-      const selectedIndex = notebook.activeCellIndex;
-      model.sharedModel.insertCell(selectedIndex + 1, {
-        cell_type: 'code',
-        source:
+      insertBelow(
           '# Coarse-grained execution metrics. Please update and edit the below code as required. This is only a template\n' +
           'avg_prec = metrics.average_precision_score(labels, predictions)\n' +
           'roc_auc = metrics.roc_auc_score(labels, predictions)\n' +
           'exec_metrics = dict(avg_prec=avg_prec, roc_auc=roc_auc)\n' +
-          '_ = metawriter.log_execution_metrics(metrics_name="metrics", custom_properties=exec_metrics)\n'
-      });
-      notebook.activeCellIndex = selectedIndex;
+          '_ = metawriter.log_execution_metrics(metrics_name="metrics", custom_properties=exec_metrics)\n',
+        'import sklearn.metrics as metrics'
+      );
     });
 
     addButton('cmf-init', 'Initialize CMF (artifact repo, git remote & CMF server)', settingsIcon, () => {

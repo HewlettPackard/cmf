@@ -58,15 +58,15 @@ These steps are for the **development/build environment**, from the
 
 ### 1. Prepare the development environment
 
-You need Python, Node.js (18 or later), and a virtual environment. CMF itself
-currently supports Python 3.9 through 3.11; Python 3.10 is a suitable choice
-when using the same environment for CMF.
+You need Python 3.9 through 3.11, Node.js (18 or later), and a virtual
+environment. The extension's Python requirement matches CMF's; Python 3.10
+is a suitable choice.
 
 Activate your existing development environment, or create a new one:
 
 ```bash
 # Create .venv only if it does not already exist.
-python3 -m venv .venv
+python3.10 -m venv .venv
 source .venv/bin/activate
 
 python -m pip install "jupyterlab==4.2.4" build
@@ -110,11 +110,13 @@ shown by `ls dist/` if the version changes.
 ## Install and run the wheel
 
 Install the wheel in the **Python environment that runs the Jupyter server**.
-That environment needs JupyterLab 4 and/or Notebook 7 already installed. The
+That environment needs Python 3.9 through 3.11 and JupyterLab 4 and/or
+Notebook 7 already installed. The
 wheel does not install JupyterLab, Notebook, or CMF, and the wheel user does
 not need Node.js or `jlpm`.
 
-The notebook's **kernel environment** also needs `cmflib` to run CMF templates.
+The notebook's **kernel environment** also needs `cmflib` and a compatible
+Python version (currently 3.9 through 3.11) to run CMF templates.
 This may be the same environment as the server or a different one. The
 execution-metrics template also needs `scikit-learn` in the kernel.
 
