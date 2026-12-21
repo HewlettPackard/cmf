@@ -201,7 +201,8 @@ class CmfNotebookWidgetExtension
 
     addButton('cmf-execution-metrics', 'Log execution metrics (log_execution_metrics)', executionMetricIcon, () => {
       insertBelow(
-          '# Coarse-grained execution metrics. Please update and edit the below code as required. This is only a template\n' +
+          '# Execution metrics\n' +
+          '# Coarse-grained execution metrics. This is only a template; edit the code as required.\n' +
           'avg_prec = metrics.average_precision_score(labels, predictions)\n' +
           'roc_auc = metrics.roc_auc_score(labels, predictions)\n' +
           'exec_metrics = dict(avg_prec=avg_prec, roc_auc=roc_auc)\n' +
