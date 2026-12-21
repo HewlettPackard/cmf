@@ -11,8 +11,6 @@ import {
 import { IDisposable, DisposableSet } from '@lumino/disposable';
 import {
   addIcon,
-  buildIcon,
-  checkIcon,
   codeIcon,
   downloadIcon,
   fileUploadIcon,
@@ -28,6 +26,11 @@ const datasetIcon = new LabIcon({
 const metricIcon = new LabIcon({
   name: 'cmf:metric',
   svgstr: '<svg xmlns="http://www.w3.org/2000/svg" width="16" viewBox="0 0 24 24" fill="none"><path class="jp-icon3" stroke="#616161" stroke-width="2" d="M4 4v16h16M7 16l4-5 3 2 5-7"/></svg>'
+});
+
+const modelIcon = new LabIcon({
+  name: 'cmf:model',
+  svgstr: '<svg xmlns="http://www.w3.org/2000/svg" width="16" viewBox="0 0 24 24" fill="none"><path class="jp-icon3" stroke="#616161" stroke-width="2" stroke-linejoin="round" d="M12 3 20 7.5v9L12 21l-8-4.5v-9L12 3Zm-8 4.5L12 12l8-4.5M12 12v9"/></svg>'
 });
 
 const executionMetricIcon = new LabIcon({
@@ -70,7 +73,7 @@ class CmfNotebookWidgetExtension
         if (cell.type === 'code' && source.startsWith(importHeader)) {
           if (!source.split('\n').includes(importLine)) {
             const separator = source.endsWith('\n') ? '' : '\n';
-            cell.sharedModel.setSource(source + separator + importLine + '\n');
+            cell.sharedModel.setSource(source + separator + importLine);
           }
           return i;
         }
@@ -78,7 +81,7 @@ class CmfNotebookWidgetExtension
 
       model.sharedModel.insertCell(0, {
         cell_type: 'code',
-        source: importHeader + importLine + '\n'
+        source: importHeader + importLine
       });
       return 0;
     };
@@ -102,7 +105,10 @@ class CmfNotebookWidgetExtension
         ensureImport(importLine);
       }
       const index = Math.max(0, notebook.activeCellIndex + 1);
-      model.sharedModel.insertCell(index, { cell_type: 'code', source });
+      model.sharedModel.insertCell(index, {
+        cell_type: 'code',
+        source: source.replace(/\n+$/, '')
+      });
       selectInsertedCell(index);
     };
 
@@ -124,24 +130,26 @@ class CmfNotebookWidgetExtension
       buttons.add(button);
     };
 
-    addButton('cmf-create-class', 'Create CMF class (cmf.Cmf)', addIcon, () => {
+    addButton('cmf-create-object', 'Create CMF object (Cmf)', addIcon, () => {
       if (!writable()) {
         return;
       }
       for (let i = 0; i < model.cells.length; i++) {
-        if (/\bmetawriter\s*=\s*cmf\.Cmf\s*\(/.test(model.cells.get(i).sharedModel.getSource())) {
-          void showErrorMessage('CMF', 'CMF class creation code already exists in this notebook.');
+        const cell = model.cells.get(i);
+        if (cell.type === 'code' &&
+            /^\s*metawriter\s*=\s*(?:cmf\.)?Cmf\s*\(/m.test(cell.sharedModel.getSource())) {
+          void showErrorMessage('CMF', 'CMF object creation code already exists in this notebook.');
           return;
         }
       }
       const name = notebookName();
-      const importIndex = ensureImport('from cmflib import cmf');
+      const importIndex = ensureImport('from cmflib.cmf import Cmf');
       model.sharedModel.insertCell(importIndex + 1, {
         cell_type: 'code',
         source:
-          '# CMF class creation - update filepath / pipeline_name if needed\n' +
-          `metawriter = cmf.Cmf(filepath=${JSON.stringify(name + '.mlmd')}, ` +
-          `pipeline_name=${JSON.stringify(name)}, custom_properties={}, graph=False, is_server=False)\n`
+          '# CMF object creation - update filepath / pipeline_name if needed\n' +
+          'metawriter = Cmf(filepath="mlmd", ' +
+          `pipeline_name=${JSON.stringify(name)}, custom_properties={})`
       });
       selectInsertedCell(importIndex + 1);
     });
@@ -159,7 +167,7 @@ class CmfNotebookWidgetExtension
         return;
       }
       insertBelow(
-        '# Please update the PIPELINE STAGE & EXECUTION TYPE to match your use case\n' +
+        '# Please update pipeline_stage and execution_type to match your use case\n' +
         `context = metawriter.create_context(pipeline_stage=${JSON.stringify(stage)}, custom_properties={})\n` +
         `execution = metawriter.create_execution(execution_type=${JSON.stringify(execution)}, custom_properties={})\n`
       );
@@ -167,31 +175,27 @@ class CmfNotebookWidgetExtension
 
     addButton('cmf-log-dataset', 'Log dataset with label (log_dataset)', datasetIcon, () => {
       insertBelow(
-        '# Please update the PATH, EVENT (input/output) and the LABEL details\n' +
-        '_ = metawriter.log_dataset(url="PATH_TO_FILE", event="input/output", custom_properties={}, label="LABEL_NAME", label_properties={}, external=False)\n'
+        '# Please update url, event (input/output), label, and label_properties\n' +
+        '# label and label_properties are optional and can be omitted.\n' +
+        '_ = metawriter.log_dataset(url="PATH_TO_FILE", event="input/output", custom_properties={}, label="LABEL_NAME", label_properties={})\n'
+      );
+    });
+
+    addButton('cmf-log-model', 'Log model (log_model)', modelIcon, () => {
+      insertBelow(
+        '# Please update path, event, model_framework, model_type, and model_name\n' +
+        '_ = metawriter.log_model(path="MODEL.pkl", event="input/output", model_framework="FRAMEWORK", model_type="TYPE", model_name="NAME", custom_properties={})\n'
       );
     });
 
     addButton('cmf-log-metric', 'Log per-step metrics (log_metric)', metricIcon, () => {
       insertBelow(
-        '# Fine-grained (per step / per epoch) metric logging. Call this inside your training loop.\n' +
-        '# Please update METRICS_NAME and the metric key/values as required\n' +
-        'metawriter.log_metric(metrics_name="METRICS_NAME", custom_properties={"METRIC_KEY": "METRIC_VALUE"})\n'
-      );
-    });
-
-    addButton('cmf-commit-metrics', 'Commit logged metrics (commit_metrics)', checkIcon, () => {
-      insertBelow(
-        '# Commits the metrics logged with log_metric to DVC/Git and stores the artifact in MLMD\n' +
-        '# METRICS_NAME must match the name used in log_metric\n' +
+        '# Fine-grained (per step / per epoch) metric logging.\n' +
+        '# Please update metrics_name and custom_properties as required\n' +
+        '# Move log_metric inside your training loop; call commit_metrics after the loop.\n' +
+        'metawriter.log_metric(metrics_name="METRICS_NAME", custom_properties={"METRIC_KEY": "METRIC_VALUE"})\n' +
+        '# metrics_name must match the name used in log_metric.\n' +
         '_ = metawriter.commit_metrics("METRICS_NAME")\n'
-      );
-    });
-
-    addButton('cmf-log-model', 'Log model (log_model)', buildIcon, () => {
-      insertBelow(
-        '# Please update the PATH, EVENT, FRAMEWORK, MODEL TYPE & NAME\n' +
-        '_ = metawriter.log_model(path="MODEL.pkl", event="input/output", model_framework="FRAMEWORK", model_type="TYPE", model_name="NAME", custom_properties={})\n'
       );
     });
 
@@ -209,8 +213,10 @@ class CmfNotebookWidgetExtension
     addButton('cmf-init', 'Initialize CMF (artifact repo, git remote & CMF server)', settingsIcon, () => {
       insertBelow(
         '# CMF init - configures the artifact repo, git remote and CMF server.\n' +
-        '# Please update TYPE ("local", "minioS3", "amazonS3", "sshremote", "osdfremote"),\n' +
-        '# the paths/URLs below, and add type-specific arguments if needed.\n' +
+        '# Please update type ("local", "minioS3", "amazonS3", "sshremote", "osdfremote"),\n' +
+        '# path, git_remote_url, and cmf_server_url, and add type-specific arguments if needed.\n' +
+        '# Optional: cmf_server_url and neo4j_user, neo4j_password, neo4j_uri.\n' +
+        '# API documentation: https://hewlettpackard.github.io/cmf/api/public/cmf\n' +
         'cmf.cmf_init(type="local",\n' +
         '             path="/home/jovyan/dvc_remote",\n' +
         '             git_remote_url="GIT_REMOTE_URL",\n' +
@@ -223,8 +229,10 @@ class CmfNotebookWidgetExtension
       const name = notebookName();
       insertBelow(
         '# Pushes the local metadata (mlmd) file to the CMF server configured with cmf init.\n' +
-        '# Please update the pipeline name / file name if they differ.\n' +
-        `cmf.metadata_push(pipeline_name=${JSON.stringify(name)}, file_name=${JSON.stringify(name + '.mlmd')})\n`,
+        '# Please update pipeline_name and file_name if needed.\n' +
+        '# Optional: file_name (default "./mlmd"), tensorboard_path, execution_uuid.\n' +
+        '# API documentation: https://hewlettpackard.github.io/cmf/api/public/cmf\n' +
+        `cmf.metadata_push(pipeline_name=${JSON.stringify(name)}, file_name="mlmd")\n`,
         'from cmflib import cmf'
       );
     });
@@ -233,8 +241,10 @@ class CmfNotebookWidgetExtension
       const name = notebookName();
       insertBelow(
         '# Pulls the pipeline metadata from the CMF server into a local mlmd file.\n' +
-        '# Please update the pipeline name / output file name if they differ.\n' +
-        `cmf.metadata_pull(pipeline_name=${JSON.stringify(name)}, file_name=${JSON.stringify(name + '.mlmd')})\n`,
+        '# Please update pipeline_name and file_name if needed.\n' +
+        '# Optional: file_name (default "./mlmd"), execution_uuid.\n' +
+        '# API documentation: https://hewlettpackard.github.io/cmf/api/public/cmf\n' +
+        `cmf.metadata_pull(pipeline_name=${JSON.stringify(name)}, file_name="mlmd")\n`,
         'from cmflib import cmf'
       );
     });

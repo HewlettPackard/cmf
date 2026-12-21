@@ -1,34 +1,51 @@
 # CMF JupyterLab and Notebook extension
 
 This project provides a prebuilt JupyterLab extension for **JupyterLab 4** and
-**Jupyter Notebook 7**. It adds ten CMF buttons to the notebook toolbar. Each
+**Jupyter Notebook 7**. It adds nine CMF buttons to the notebook toolbar. Each
 button inserts a Python code template in a new selected cell; it does **not** run the code.
 Review the templates and replace example paths, names, and other values before
 running them.
 
 | Button | What it adds |
 |---|---|
-| Create CMF class | A `cmf.Cmf(...)` instance near the top of the notebook. |
+| Create CMF object | A `Cmf(...)` instance near the top of the notebook. |
 | Create CMF Context & Execution | Prompts for a stage and execution type, then inserts a template below the selected cell. |
 | Log dataset with label | Inserts a `log_dataset(...)` template below the selected cell. |
-| Log per-step metrics | Inserts a `log_metric(...)` template below the selected cell. |
-| Commit logged metrics | Inserts a `commit_metrics(...)` template below the selected cell. |
 | Log model | Inserts a `log_model(...)` template below the selected cell. |
+| Log per-step metrics | Inserts `log_metric(...)` and `commit_metrics(...)` templates in one cell. |
 | Log execution metrics | Inserts an execution metrics template below the selected cell. |
 | Initialize CMF | Inserts a `cmf.cmf_init(...)` template. |
 | Push metadata | Inserts a `cmf.metadata_push(...)` template. |
 | Pull metadata | Inserts a `cmf.metadata_pull(...)` template. |
 
 Hover over an icon to see its button name. Some buttons use `metawriter`, so
-create and run the CMF class cell before running those templates. Each action
-selects and scrolls to the new template cell. The class cell is inserted after
+create and run the CMF object cell before running those templates. Each action
+selects and scrolls to the new template cell. The object cell is inserted after
 the imports cell; other templates are inserted below the selected cell.
+The object button avoids inserting another template if a code cell already
+assigns `Cmf(...)` to `metawriter`. This checks notebook code,
+not whether the object has been created in the current kernel.
 Cancelling a prompt or using a read-only notebook does not insert a template.
+For training loops, move the `log_metric(...)` call inside the loop and keep
+`commit_metrics(...)` after it, using the same `metrics_name`.
 
 When an action needs `cmflib` or sklearn imports, the extension creates or
 updates a **CMF imports** code cell. It creates this cell at the top if one
 doesn't already exist. Run it before the relevant templates and rerun it if
 another action adds an import. Existing imports in other cells are not removed.
+The init and metadata push/pull actions add `from cmflib import cmf` to this
+shared cell.
+
+The object, push, and pull templates use `mlmd` as the metadata filename.
+Use the same path for the object and push, and update it when your workflow
+uses a different file.
+
+The init template is an example for local storage: `cmf_server_url` and the
+Neo4j settings are optional; other storage types require different arguments.
+Push accepts optional `file_name`, `tensorboard_path`, and `execution_uuid`;
+pull accepts optional `file_name` and `execution_uuid`. See the
+[CMF API documentation](https://hewlettpackard.github.io/cmf/api/public/cmf)
+for details and storage-specific requirements.
 
 ## Project structure
 
