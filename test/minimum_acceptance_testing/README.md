@@ -134,6 +134,9 @@ python -m pytest test/minimum_acceptance_testing/client/ -v
 
 ---
 
+For GitHub Actions workflow triggers, checks, and local verification commands,
+see the [CI workflow guide](../../.github/workflows/README.md).
+
 ## Test Order (all backends follow the same sequence)
 
 Each backend module runs 8 tests in this fixed order:
