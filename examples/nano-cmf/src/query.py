@@ -11,7 +11,7 @@ def _print_executions_in_stage(cmf_query: CmfQuery, stage_name: str) -> None:
     print('\n')
     print('\n')
     df: pd.DataFrame = cmf_query.get_all_executions_in_stage(stage_name)
-    df.drop(columns=['Git_Start_Commit', 'Git_End_Commit'], inplace=True, axis=1)
+    df = df.drop(columns=['Git_Start_Commit', 'Git_End_Commit'])
     print(tabulate(df, headers='keys', tablefmt='psql'))
 
 
