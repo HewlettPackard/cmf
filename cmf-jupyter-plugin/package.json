@@ -1,0 +1,34 @@
+{
+  "name": "cmf-jupyterlab-extension",
+  "version": "0.1.0",
+  "description": "CMF toolbar extension for JupyterLab 4 and Jupyter Notebook 7",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "files": [
+    "lib/**/*",
+    "cmf_jupyterlab_extension/labextension/**/*"
+  ],
+  "scripts": {
+    "build": "jlpm build:prod",
+    "build:lib": "tsc -p tsconfig.json",
+    "build:prod": "jlpm build:lib && jupyter labextension build .",
+    "clean": "rimraf lib cmf_jupyterlab_extension/labextension"
+  },
+  "dependencies": {
+    "@jupyterlab/application": "^4.2.0",
+    "@jupyterlab/apputils": "^4.2.0",
+    "@jupyterlab/docregistry": "^4.2.0",
+    "@jupyterlab/notebook": "^4.2.0",
+    "@jupyterlab/ui-components": "^4.2.0",
+    "@lumino/disposable": "^2.1.3"
+  },
+  "devDependencies": {
+    "@jupyterlab/builder": "^4.2.0",
+    "rimraf": "^5.0.0",
+    "typescript": "^5.0.0"
+  },
+  "jupyterlab": {
+    "extension": true,
+    "outputDir": "cmf_jupyterlab_extension/labextension"
+  }
+}

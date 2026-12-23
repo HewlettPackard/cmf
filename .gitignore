@@ -90,3 +90,9 @@ venv.bak/
 
 # PyCharm, IDEA
 .idea
+
+# CMF Jupyter extension generated files
+/cmf-jupyter-plugin/node_modules/
+/cmf-jupyter-plugin/.yarn/cache/
+/cmf-jupyter-plugin/.yarn/install-state.gz
+/cmf-jupyter-plugin/cmf_jupyterlab_extension/labextension/

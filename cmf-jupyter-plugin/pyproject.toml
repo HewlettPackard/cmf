@@ -1,0 +1,34 @@
+[build-system]
+requires = [
+    "hatchling>=1.5.0",
+    "hatch-jupyter-builder>=0.8.2"
+]
+build-backend = "hatchling.build"
+
+[project]
+name = "cmf-jupyterlab-extension"
+version = "0.1.0"
+description = "CMF toolbar extension for JupyterLab 4 and Jupyter Notebook 7"
+requires-python = ">=3.9,<3.12"
+dependencies = []
+
+[tool.hatch.build.targets.wheel]
+packages = ["cmf_jupyterlab_extension"]
+
+[tool.hatch.build.targets.wheel.shared-data]
+"cmf_jupyterlab_extension/labextension" = "share/jupyter/labextensions/cmf-jupyterlab-extension"
+
+[tool.hatch.build.hooks.jupyter-builder]
+build-function = "hatch_jupyter_builder.npm_builder"
+dependencies = [
+    "hatch-jupyter-builder>=0.8.2"
+]
+ensured-targets = [
+    "cmf_jupyterlab_extension/labextension/package.json"
+]
+
+[tool.hatch.build.hooks.jupyter-builder.build-kwargs]
+build_cmd = "build:prod"
+npm = ["jlpm"]
+source_dir = "."
+build_dir = "cmf_jupyterlab_extension/labextension"

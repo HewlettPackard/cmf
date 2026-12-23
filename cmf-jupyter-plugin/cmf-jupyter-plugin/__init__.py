@@ -1,0 +1,1 @@
+"""Python distribution for the CMF JupyterLab extension assets."""
