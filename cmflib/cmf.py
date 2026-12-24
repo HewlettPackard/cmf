@@ -94,6 +94,9 @@ from cmflib.cmf_commands_wrapper import (
     _dvc_ingest,
 )
 
+# Import async proxy for factory pattern (shared subprocess architecture)
+from cmflib.cmf_async_api import CmfAsyncProxy
+
 class Cmf:
     """This class provides methods to log metadata for distributed AI pipelines.
     The class instance creates an ML metadata store to store the metadata.
@@ -117,6 +120,9 @@ class Cmf:
             If a pipeline already exist with the same name, the existing pipeline object is reused.
         custom_properties: Additional properties of the pipeline that needs to be stored.
         graph: If set to true, the libray also stores the relationships in the provided graph database.
+        async_logging: Opt in to serial logging in a child process. Methods return futures.
+        finalize_timeout: Maximum seconds to wait after submitting async finalization;
+            None waits without a timeout.
     
     The following
     variables should be set: `neo4j_uri` (graph server URI), `neo4j_user` (user name) and
@@ -139,6 +145,35 @@ class Cmf:
         __neo4j_password = attr_dict.get("neo4j-password", "")
         __neo4j_user = attr_dict.get("neo4j-user", "")
 
+    def __new__(
+        cls,
+        filepath: str = "mlmd",
+        pipeline_name: str = "",
+        custom_properties: t.Optional[t.Dict] = None,
+        graph: bool = False,
+        is_server: bool = False,
+        async_logging: bool = False,
+        finalize_timeout: t.Optional[float] = None,
+    ):
+        """Return the opt-in asynchronous client or the synchronous Cmf."""
+        if async_logging and is_server:
+            raise ValueError("Asynchronous logging is not supported in server mode")
+        if async_logging:
+            # Return async proxy with shared subprocess
+            logger.info("[Cmf Factory] Creating CmfAsyncProxy (shared subprocess) for async logging")
+            return CmfAsyncProxy(
+                filepath=filepath,
+                pipeline_name=pipeline_name,
+                custom_properties=custom_properties,
+                graph=graph,
+                finalize_timeout=finalize_timeout
+            )
+        else:
+            # Return standard synchronous implementation
+            # Create instance normally (calls __init__)
+            instance = super(Cmf, cls).__new__(cls)
+            return instance
+
     def __init__(
         self,
         filepath: str = "mlmd",
@@ -146,6 +181,8 @@ class Cmf:
         custom_properties: t.Optional[t.Dict] = None,
         graph: bool = False,
         is_server: bool = False,
+        async_logging: bool = False,
+        finalize_timeout: t.Optional[float] = None,
     ):
         #path to directory
         self.cmf_init_path = filepath.rsplit("/",1)[0] \
@@ -245,36 +282,43 @@ class Cmf:
     def __check_git_remote():
         """Executes precheck for git remote"""
         if not check_git_remote():
-            logger.error(
+            error_msg = (
                 "*** Error git remote not set ***\n"
                 "*** Run cmf init ***\n"
                 f"Current Directory: {os.getcwd()}"
             )
-            sys.exit(1)
+            logger.error(error_msg)
+            raise RuntimeError(error_msg)
 
     @staticmethod
     def __check_default_remote():
         """Executes precheck for default dvc remote"""
         if not check_default_remote():
-            logger.error(
+            error_msg = (
                 "*** DVC not configured correctly ***\n"
                 "*** Run command cmf init ***\n"
                 f"Current Directory: {os.getcwd()}"
             )
-            sys.exit(1)
+            logger.error(error_msg)
+            raise RuntimeError(error_msg)
 
     @staticmethod
     def __check_git_init():
         """Verifies that the directory is a git repo"""
         if not check_git_repo():
-            logger.error(
+            error_msg = (
                 "*** Not a git repo, Please do the following ***\n"
                 "*** Run Command cmf init ***\n"
                 f"Current Directory: {os.getcwd()}"
             )
-            sys.exit(1)
-
+            logger.error(error_msg)
+            raise RuntimeError(error_msg)
+    
     def finalize(self):
+        """
+        Finalize the CMF logging session.
+        Performs git commits.
+        """
         commit_value = git_commit(self.execution_name)
         if self.execution:
             self.execution.properties["Git_End_Commit"].string_value = commit_value
@@ -983,7 +1027,6 @@ class Cmf:
         Returns:
             Artifact object from ML Metadata library associated with the new model artifact.
         """
-
         logging_dir = change_dir(self.cmf_init_path)
         # Assigning current file name as stage and execution name
         current_script = sys.argv[0]
@@ -1243,7 +1286,6 @@ class Cmf:
         Returns:
            Artifact object from the ML Protocol Buffers library associated with the new metrics artifact.
         """
-
         logging_dir = change_dir(self.cmf_init_path)
         # code for nano cmf
         # Assigning current file name as stage and execution name

@@ -330,7 +330,7 @@ def commit_output(folder: str, execution_id: str) -> str:
     except Exception as err:
         logger.error(f"[commit_output] Error in commit_output: {err}")
         logger.error(f"[commit_output] Exception type: {type(err)}")
-        # Don't kill process if it already finished, just log the error
+        raise
     return commit
 
 
